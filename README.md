@@ -1,6 +1,6 @@
 # Poirot 習熟チャット
 
-CI/CD を試すためのチャットアプリです。画面からメッセージを送ると、Microsoft Foundry のチャット補完 API へ問い合わせます。API キーは使わず、Entra ID のトークンで接続します。
+CI/CD を試すためのチャットアプリです。画面からメッセージを送ると、Microsoft Foundry の Responses API へ問い合わせます。API キーは使わず、Entra ID のトークンで接続します。モデルは `gpt-6.2-astra` です。
 
 このリポジトリの作業では Azure リソースを変更しません。Container Apps への反映は、後述の変数を有効にしてから GitHub Actions が行います。
 
@@ -22,10 +22,10 @@ python -m venv .venv
 | `APP_ENV` | `learn` | 画面に出す環境名 |
 | `DEVELOPER_NAME` | `yuj-tanaka` | 画面に出す開発者名 |
 | `GIT_SHA` | `dev` | ビルドのリビジョン |
-| `AZURE_OPENAI_ENDPOINT` | `https://ai-csuops3-shared.cognitiveservices.azure.com/` | Foundry のエンドポイント |
-| `AZURE_OPENAI_DEPLOYMENT` | `set-later` | Foundry のモデルデプロイ名 |
+| `AZURE_OPENAI_ENDPOINT` | `https://ai-csuops3-shared.services.ai.azure.com/openai/v1` | Foundry のエンドポイント |
+| `AZURE_OPENAI_DEPLOYMENT` | `gpt-6.2-astra` | Foundry のモデルデプロイ名 |
 
-`AZURE_OPENAI_DEPLOYMENT` が空または `set-later` のときは API を呼ばず、チャットに「モデルデプロイ名が未設定です」と返します。デプロイ名を設定したあとは、Container Apps のシステム割り当て Managed Identity、またはローカルの Azure CLI ログインでトークンを取得します。
+`AZURE_OPENAI_DEPLOYMENT` が空または `set-later` のときは `gpt-6.2-astra` を使います。トークンは Container Apps のシステム割り当て Managed Identity、またはローカルの Azure CLI ログインから取得します。スコープは `https://ai.azure.com/.default` です。
 
 会話履歴はブラウザがリクエストのたびに送るだけで、サーバには保存しません。
 

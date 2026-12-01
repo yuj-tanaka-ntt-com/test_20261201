@@ -12,7 +12,8 @@ ARG GIT_SHA=dev
 ENV GIT_SHA=${GIT_SHA} \
     APP_ENV=learn \
     DEVELOPER_NAME=yuj-tanaka \
-    AZURE_OPENAI_DEPLOYMENT=set-later \
+    AZURE_OPENAI_ENDPOINT=https://ai-csuops3-shared.services.ai.azure.com/openai/v1 \
+    AZURE_OPENAI_DEPLOYMENT=gpt-6.2-astra \
     PORT=8080 \
     HOME=/home/appuser
 

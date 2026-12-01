@@ -3,26 +3,25 @@
 import json
 import os
 import re
-import urllib.error
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import urlparse
 
-from azure.identity import DefaultAzureCredential
+from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from openai import OpenAI
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 SYSTEM_NAME = "poirot"
-DEFAULT_ENDPOINT = "https://ai-csuops3-shared.cognitiveservices.azure.com/"
-API_VERSION = "2024-10-21"
-TOKEN_SCOPE = "https://cognitiveservices.azure.com/.default"
+DEFAULT_ENDPOINT = "https://ai-csuops3-shared.services.ai.azure.com/openai/v1"
+DEFAULT_DEPLOYMENT = "gpt-6.2-astra"
+TOKEN_SCOPE = "https://ai.azure.com/.default"
 UNSET_DEPLOYMENTS = {"", "set-later"}
 MAX_MESSAGES = 20
 MAX_CONTENT_LENGTH = 4000
 DEPLOYMENT_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
-# プロセス内で使い回す。トークンの更新は SDK が行う。
-credential = DefaultAzureCredential()
+# トークン更新は SDK が行う。初回の会話まで接続しない。
+client: OpenAI | None = None
 
 
 def environment_name() -> str:
@@ -38,11 +37,51 @@ def revision() -> str:
 
 
 def deployment_name() -> str:
-    return os.environ.get("AZURE_OPENAI_DEPLOYMENT", "set-later").strip()
+    value = os.environ.get("AZURE_OPENAI_DEPLOYMENT", "").strip()
+    if value in UNSET_DEPLOYMENTS:
+        return DEFAULT_DEPLOYMENT
+    return value
 
 
 def endpoint_url() -> str:
-    return os.environ.get("AZURE_OPENAI_ENDPOINT", DEFAULT_ENDPOINT).strip()
+    return os.environ.get("AZURE_OPENAI_ENDPOINT", DEFAULT_ENDPOINT).strip() or DEFAULT_ENDPOINT
+
+
+def get_client() -> OpenAI:
+    global client
+    if client is None:
+        token_provider = get_bearer_token_provider(DefaultAzureCredential(), TOKEN_SCOPE)
+        client = OpenAI(
+            base_url=endpoint_url(),
+            api_key=token_provider,
+            timeout=60,
+        )
+    return client
+
+
+def response_text(response) -> str:
+    """Responses API の先頭出力から本文を取り出す。"""
+    output = getattr(response, "output", None) or []
+    if output:
+        first = output[0]
+        content = getattr(first, "content", None)
+        if content is None and isinstance(first, dict):
+            content = first.get("content")
+        if isinstance(content, str) and content.strip():
+            return content.strip()
+        texts = []
+        for block in content or []:
+            text = getattr(block, "text", None)
+            if text is None and isinstance(block, dict):
+                text = block.get("text")
+            if isinstance(text, str) and text.strip():
+                texts.append(text.strip())
+        if texts:
+            return "\n".join(texts)
+    output_text = getattr(response, "output_text", None)
+    if isinstance(output_text, str) and output_text.strip():
+        return output_text.strip()
+    return "返答の本文を読み取れませんでした。"
 
 
 def meta() -> dict:
@@ -87,49 +126,22 @@ def normalize_messages(payload: dict) -> list[dict]:
 
 
 def foundry_reply(messages: list[dict]) -> str:
-    """Foundry のチャット補完を、API キーではなく Entra ID トークンで呼ぶ。"""
+    """Foundry の Responses API を、API キーではなく Entra ID トークンで呼ぶ。"""
     deployment = deployment_name()
-    if deployment in UNSET_DEPLOYMENTS:
-        return "モデルデプロイ名が未設定です。環境変数 AZURE_OPENAI_DEPLOYMENT に Foundry のデプロイ名を設定してください。"
     if not DEPLOYMENT_PATTERN.fullmatch(deployment):
         return "モデルデプロイ名の形式が不正なため、Foundry を呼び出していません。"
-
-    endpoint = endpoint_url().rstrip("/")
-    url = (
-        f"{endpoint}/openai/deployments/{quote(deployment, safe='')}"
-        f"/chat/completions?api-version={API_VERSION}"
-    )
-    body = {
-        "messages": [
-            {
-                "role": "system",
-                "content": "あなたは習熟環境の試験用アシスタントです。簡潔に日本語で答えてください。",
-            },
-            *messages,
-        ]
-    }
     try:
-        token = credential.get_token(TOKEN_SCOPE).token
-    except Exception:
+        response = get_client().responses.create(
+            model=deployment,
+            instructions="あなたは習熟環境の試験用アシスタントです。簡潔に日本語で答えてください。",
+            input=messages,
+        )
+        return response_text(response)
+    except Exception as error:
+        status = getattr(error, "status_code", None)
+        if status:
+            return f"Foundry の呼び出しに失敗しました（HTTP {status}）。デプロイ名と権限を確認してください。"
         return "Foundry 用の認証トークンを取得できませんでした。Container Apps の Managed Identity、またはローカルの Azure CLI ログインを確認してください。"
-
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        return payload["choices"][0]["message"]["content"]
-    except urllib.error.HTTPError as error:
-        return f"Foundry の呼び出しに失敗しました（HTTP {error.code}）。デプロイ名と権限を確認してください。"
-    except Exception:
-        return "Foundry の呼び出しに失敗しました。しばらくしてからもう一度送信してください。"
 
 
 class ChatHandler(BaseHTTPRequestHandler):
