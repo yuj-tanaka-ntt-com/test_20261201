@@ -37,7 +37,7 @@ python -m venv .venv
 
 Azure への更新ジョブは、リポジトリ変数 `AZURE_DEPLOY_ENABLED` が `true` のときだけ動きます。有効なときは `main` への push で `ca-poirot-yuj-tanaka-learn` のイメージだけを差し替えます。
 
-コンテナイメージは、公開リポジトリと同じく GitHub Container Registry でも公開します。Container Apps は資格情報なしで pull します。
+ワークフローは GitHub Container Registry のパッケージ公開を試みます。公開できない場合は、その実行の GitHub トークンを Container Apps の pull 資格情報に設定してからイメージを差し替えます。
 
 ## Azure デプロイを後から有効にする
 
