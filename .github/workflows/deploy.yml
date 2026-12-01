@@ -58,7 +58,6 @@ jobs:
     if: vars.AZURE_DEPLOY_ENABLED == 'true'
     permissions:
       contents: read
-      packages: read
       id-token: write
     steps:
       - name: Azure にログイン
@@ -67,17 +66,6 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: GHCR から pull できる資格情報を設定
-        env:
-          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          az containerapp registry set \
-            --name ca-poirot-yuj-tanaka-learn \
-            --resource-group rg-csuops3-learn \
-            --server ghcr.io \
-            --username "${{ github.actor }}" \
-            --password "$GHCR_PASSWORD"
 
       - name: イメージだけを差し替え
         run: |
