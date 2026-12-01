@@ -1,0 +1,73 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/yuj-tanaka-ntt-com/test_20261201
+
+jobs:
+  build:
+    name: イメージを build して GHCR へ push
+    runs-on: ubuntu-latest
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v4
+
+      - name: Buildx を用意
+        uses: docker/setup-buildx-action@v3
+
+      - name: GHCR へログイン
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: イメージを push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: GIT_SHA=${{ github.sha }}
+
+  deploy:
+    name: 習熟環境の Container App を更新
+    runs-on: ubuntu-latest
+    needs: build
+    # 未設定のあいだは Azure を更新しない。
+    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Azure にログイン
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: GHCR から pull できる資格情報を設定
+        run: |
+          az containerapp registry set \
+            --name ca-poirot-yuj-tanaka-learn \
+            --resource-group rg-csuops3-learn \
+            --server ghcr.io \
+            --username "${{ github.repository_owner }}" \
+            --password "${{ secrets.GHCR_PULL_TOKEN }}"
+
+      - name: イメージだけを差し替え
+        run: |
+          az containerapp update \
+            --name ca-poirot-yuj-tanaka-learn \
+            --resource-group rg-csuops3-learn \
+            --image "${{ env.IMAGE }}:${{ github.sha }}"

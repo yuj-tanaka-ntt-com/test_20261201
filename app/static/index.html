@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poirot 習熟チャット</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <p class="eyebrow">CI/CD 試験</p>
+        <h1>Poirot</h1>
+      </div>
+      <dl class="meta" id="meta">
+        <div>
+          <dt>環境</dt>
+          <dd id="environment">learn</dd>
+        </div>
+        <div>
+          <dt>開発者</dt>
+          <dd id="developer">yuj-tanaka</dd>
+        </div>
+      </dl>
+    </header>
+
+    <main class="thread" id="thread" aria-live="polite">
+      <article class="message assistant">
+        <p class="speaker">アシスタント</p>
+        <p class="text">習熟環境の試験用チャットです。メッセージを入力して送信してください。</p>
+      </article>
+    </main>
+
+    <form class="composer" id="composer">
+      <label class="sr-only" for="message">メッセージ</label>
+      <textarea id="message" rows="2" placeholder="メッセージを入力" required></textarea>
+      <button type="submit" id="send">送信</button>
+    </form>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
