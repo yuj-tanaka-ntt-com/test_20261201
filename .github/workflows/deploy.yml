@@ -39,6 +39,25 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           build-args: GIT_SHA=${{ github.sha }}
 
+      # リポジトリが公開のため、Container Apps が資格情報なしで pull できるようパッケージも公開する。
+      - name: パッケージを公開する
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          gh api --method PUT \
+            -H "Accept: application/vnd.github+json" \
+            /user/packages/container/test_20261201/visibility \
+            -f visibility=public
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            gh api --method PATCH \
+              -H "Accept: application/vnd.github+json" \
+              /users/yuj-tanaka-ntt-com/packages/container/test_20261201 \
+              -f visibility=public
+          fi
+
   deploy:
     name: 習熟環境の Container App を更新
     runs-on: ubuntu-latest
@@ -55,15 +74,6 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: GHCR から pull できる資格情報を設定
-        run: |
-          az containerapp registry set \
-            --name ca-poirot-yuj-tanaka-learn \
-            --resource-group rg-csuops3-learn \
-            --server ghcr.io \
-            --username "${{ github.repository_owner }}" \
-            --password "${{ secrets.GHCR_PULL_TOKEN }}"
 
       - name: イメージだけを差し替え
         run: |

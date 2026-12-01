@@ -35,16 +35,17 @@ python -m venv .venv
 
 `ghcr.io/yuj-tanaka-ntt-com/test_20261201:<git-sha>`
 
-Azure への更新ジョブは、リポジトリ変数 `AZURE_DEPLOY_ENABLED` が `true` のときだけ動きます。未設定のあいだは Container App を変更しません。
+Azure への更新ジョブは、リポジトリ変数 `AZURE_DEPLOY_ENABLED` が `true` のときだけ動きます。有効なときは `main` への push で `ca-poirot-yuj-tanaka-learn` のイメージだけを差し替えます。
+
+コンテナイメージは、公開リポジトリと同じく GitHub Container Registry でも公開します。Container Apps は資格情報なしで pull します。
 
 ## Azure デプロイを後から有効にする
 
-有効化前に、GitHub のリポジトリへ次を登録します。値はこの README には書きません。
+GitHub Actions は OIDC で Azure にログインします。Secret の値はこの README には書きません。
 
 - Secret `AZURE_CLIENT_ID`
 - Secret `AZURE_TENANT_ID`
 - Secret `AZURE_SUBSCRIPTION_ID`
-- Secret `GHCR_PULL_TOKEN`（パッケージの `read:packages`）
 - Variable `AZURE_DEPLOY_ENABLED` = `true`
 
 OIDC の対象は `repo:yuj-tanaka-ntt-com/test_20261201:ref:refs/heads/main` です。更新先は習熟環境の `ca-poirot-yuj-tanaka-learn`（リソースグループ `rg-csuops3-learn`）だけで、イメージの差し替えに留めます。
